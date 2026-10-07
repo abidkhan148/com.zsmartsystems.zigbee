@@ -58,7 +58,16 @@ public abstract class EzspFrame {
     /**
      * The maximum supported version of EZSP
      */
-    public static final int EZSP_MAX_VERSION = 13;
+    public static final int EZSP_MAX_VERSION = 19;
+
+    /**
+     * EZSP 14 (EmberZNet 8.0, Simplicity SDK) replaced every EmberStatus and EzspStatus on the wire with a four byte
+     * sl_Status, reshaped a handful of frames (sendUnicast, sendBroadcast, sendMulticast, leaveNetwork,
+     * findAndRejoinNetwork, setExtendedTimeout, setPowerDescriptor, setManufacturerCode, incomingMessageHandler,
+     * messageSentHandler, the Security Manager exports) and replaced the address table remote EUI64 / node id
+     * frames with getAddressTableInfo. 15 to 19 added frames this driver does not send and changed none it does.
+     */
+    public static final int EZSP_FIRST_SL_STATUS_VERSION = 14;
 
     /**
      * The network ID bit shift
@@ -127,6 +136,8 @@ public abstract class EzspFrame {
     protected static final int FRAME_ID_GENERATE_CBKE_KEYS_HANDLER = 0x9E;
     protected static final int FRAME_ID_GET_ADDRESS_TABLE_REMOTE_EUI64 = 0x5E;
     protected static final int FRAME_ID_GET_ADDRESS_TABLE_REMOTE_NODE_ID = 0x5F;
+    /** EZSP 14 and later: getAddressTableInfo took over 0x5E from getAddressTableRemoteEui64. */
+    protected static final int FRAME_ID_GET_ADDRESS_TABLE_INFO = 0x5E;
     protected static final int FRAME_ID_GET_BINDING = 0x2C;
     protected static final int FRAME_ID_GET_BINDING_REMOTE_NODE_ID = 0x2F;
     protected static final int FRAME_ID_GET_CERTIFICATE = 0xA5;
@@ -517,6 +528,12 @@ public abstract class EzspFrame {
         }
 
         Class<?> ezspClass = ezspHandlerMap.get(frameId);
+        // From EZSP 14 (EmberZNet 8.0) frame 0x5E answers getAddressTableInfo, the EUI64 and node id of an
+        // address table entry together; getAddressTableRemoteEui64, which had the id, and
+        // getAddressTableRemoteNodeId (0x5F) no longer exist.
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION && frameId == FRAME_ID_GET_ADDRESS_TABLE_INFO) {
+            ezspClass = EzspGetAddressTableInfoResponse.class;
+        }
         if (ezspClass == null) {
             return null;
         }

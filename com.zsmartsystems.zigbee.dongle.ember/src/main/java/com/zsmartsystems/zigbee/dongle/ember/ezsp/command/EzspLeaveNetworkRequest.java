@@ -26,6 +26,15 @@ import com.zsmartsystems.zigbee.dongle.ember.internal.serializer.EzspSerializer;
 public class EzspLeaveNetworkRequest extends EzspFrameRequest {
     public static final int FRAME_ID = 0x20;
 
+    /** Leave with no option (EZSP 14 and later). */
+    public static final int OPTION_NONE = 0x00;
+
+    /** Leave and rejoin (EZSP 14 and later). */
+    public static final int OPTION_REJOIN = 0x20;
+
+    /** EZSP 14 and later only: the leave option; not sent before that. */
+    private int options = OPTION_NONE;
+
     /**
      * Serialiser used to serialise to binary line data
      */
@@ -39,12 +48,26 @@ public class EzspLeaveNetworkRequest extends EzspFrameRequest {
         serializer = new EzspSerializer();
     }
 
+    public int getOptions() {
+        return options;
+    }
+
+    /** @param options {@link #OPTION_NONE} or {@link #OPTION_REJOIN} (EZSP 14 and later) */
+    public void setOptions(int options) {
+        this.options = options;
+    }
+
     @Override
     public int[] serialize() {
         // Serialize the header
         serializeHeader(serializer);
 
         // Serialize the fields
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14 added sl_zigbee_leave_network_option_t: 0 leaves plainly, 0x20 asks to rejoin, 0x40 marks
+            // the leave as requested by another device.
+            serializer.serializeUInt8(options);
+        }
         return serializer.getPayload();
     }
 

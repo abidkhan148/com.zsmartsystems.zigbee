@@ -40,7 +40,8 @@ public class EzspLaunchStandaloneBootloaderResponse extends EzspFrameResponse {
         super(inputBuffer);
 
         // Deserialize the fields
-        status = deserializer.deserializeEzspStatus();
+        // One of the few frames that did not move to sl_Status at EZSP 14: still one byte on every version.
+        status = deserializer.deserializeEzspStatusLegacy();
     }
 
     /**

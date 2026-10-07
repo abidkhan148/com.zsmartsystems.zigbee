@@ -53,6 +53,8 @@ import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspCustomFrameRespons
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspEnergyScanResultHandler;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetAddressTableRemoteEui64Request;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetAddressTableRemoteEui64Response;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetAddressTableInfoRequest;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetAddressTableInfoResponse;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetAddressTableRemoteNodeIdRequest;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetAddressTableRemoteNodeIdResponse;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetCertificate283k1Request;
@@ -1596,6 +1598,10 @@ public class EmberNcp {
      * @return The EUI64 of the address table entry is copied to this location.
      */
     public IeeeAddress getAddressTableRemoteEui64(int index) {
+        if (EzspFrame.getEzspVersion() >= EzspFrame.EZSP_FIRST_SL_STATUS_VERSION) {
+            EzspGetAddressTableInfoResponse info = getAddressTableInfo(index);
+            return info == null ? null : info.getEui64();
+        }
         EzspGetAddressTableRemoteEui64Request request = new EzspGetAddressTableRemoteEui64Request();
         request.setAddressTableIndex(index);
         EzspTransaction transaction = protocolHandler
@@ -1618,6 +1624,10 @@ public class EmberNcp {
      *         table at the given index is not in use.
      */
     public int getAddressTableRemoteNodeId(int index) {
+        if (EzspFrame.getEzspVersion() >= EzspFrame.EZSP_FIRST_SL_STATUS_VERSION) {
+            EzspGetAddressTableInfoResponse info = getAddressTableInfo(index);
+            return info == null ? EzspGetAddressTableInfoResponse.TABLE_ENTRY_UNUSED_NODE_ID : info.getNodeId();
+        }
         EzspGetAddressTableRemoteNodeIdRequest request = new EzspGetAddressTableRemoteNodeIdRequest();
         request.setAddressTableIndex(index);
         EzspTransaction transaction = protocolHandler
@@ -1626,5 +1636,25 @@ public class EmberNcp {
         EzspGetAddressTableRemoteNodeIdResponse response = (EzspGetAddressTableRemoteNodeIdResponse) transaction
                 .getResponse();
         return response.getNodeId();
+    }
+
+    /**
+     * Reads the node id and EUI64 of an address table entry together (EZSP 14 and later, where this replaced
+     * getAddressTableRemoteEui64 and getAddressTableRemoteNodeId).
+     *
+     * @param index The index of an address table entry.
+     * @return the {@link EzspGetAddressTableInfoResponse}, or null if the NCP did not answer
+     */
+    public EzspGetAddressTableInfoResponse getAddressTableInfo(int index) {
+        EzspGetAddressTableInfoRequest request = new EzspGetAddressTableInfoRequest();
+        request.setAddressTableIndex(index);
+        EzspTransaction transaction = protocolHandler
+                .sendEzspTransaction(new EzspSingleResponseTransaction(request, EzspGetAddressTableInfoResponse.class));
+        EzspGetAddressTableInfoResponse response = (EzspGetAddressTableInfoResponse) transaction.getResponse();
+        if (response == null) {
+            return null;
+        }
+        logger.debug(response.toString());
+        return response;
     }
 }

@@ -62,12 +62,21 @@ public class EzspSecManExportTransientKeyByEuiResponse extends EzspFrameResponse
         super(inputBuffer);
 
         // Deserialize the fields
-        slStatus = deserializer.deserializeUInt32();
         context = new EzspSecurityManagerContext();
-        context.deserialize(deserializer);
-        plaintextKey = deserializer.deserializeEmberKeyData();
         keyData = new EzspSecurityManagerApsKeyMetadata();
-        keyData.deserialize(deserializer);
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14: the status leads.
+            slStatus = deserializer.deserializeUInt32();
+            context.deserialize(deserializer);
+            plaintextKey = deserializer.deserializeEmberKeyData();
+            keyData.deserialize(deserializer);
+        } else {
+            // EZSP 13: context, key, metadata, then the status.
+            context.deserialize(deserializer);
+            plaintextKey = deserializer.deserializeEmberKeyData();
+            keyData.deserialize(deserializer);
+            slStatus = deserializer.deserializeUInt32();
+        }
     }
 
     /**

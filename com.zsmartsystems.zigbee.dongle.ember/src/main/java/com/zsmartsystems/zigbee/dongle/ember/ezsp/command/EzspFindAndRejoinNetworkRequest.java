@@ -33,6 +33,12 @@ import com.zsmartsystems.zigbee.dongle.ember.internal.serializer.EzspSerializer;
 public class EzspFindAndRejoinNetworkRequest extends EzspFrameRequest {
     public static final int FRAME_ID = 0x21;
 
+    /** EZSP 14 and later: no particular reason for the rejoin. */
+    public static final int REJOIN_REASON_NONE = 0xFF;
+
+    /** EZSP 14 and later: rejoin as the node type we already are. */
+    public static final int NODE_TYPE_UNCHANGED = 0x00;
+
     /**
      * This parameter tells the stack whether to try to use the current network key. If it has the
      * current network key it will perform a secure rejoin (encrypted). If this fails the device
@@ -123,6 +129,11 @@ public class EzspFindAndRejoinNetworkRequest extends EzspFrameRequest {
         // Serialize the fields
         serializer.serializeBool(haveCurrentNetworkKey);
         serializer.serializeUInt32(channelMask);
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14 added the rejoin reason (0xFF: none given) and the node type to rejoin as (0: as now).
+            serializer.serializeUInt8(REJOIN_REASON_NONE);
+            serializer.serializeUInt8(NODE_TYPE_UNCHANGED);
+        }
         return serializer.getPayload();
     }
 

@@ -46,9 +46,17 @@ public class EzspSecManGetApsKeyInfoResponse extends EzspFrameResponse {
         super(inputBuffer);
 
         // Deserialize the fields
-        slStatus = deserializer.deserializeUInt32();
         keyData = new EzspSecurityManagerApsKeyMetadata();
-        keyData.deserialize(deserializer);
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14: status, metadata, then the context echoed back (not kept).
+            slStatus = deserializer.deserializeUInt32();
+            keyData.deserialize(deserializer);
+        } else {
+            // EZSP 13: the EUI64 of the partner (not kept), the metadata, then the status.
+            deserializer.deserializeEmberEui64();
+            keyData.deserialize(deserializer);
+            slStatus = deserializer.deserializeUInt32();
+        }
     }
 
     /**

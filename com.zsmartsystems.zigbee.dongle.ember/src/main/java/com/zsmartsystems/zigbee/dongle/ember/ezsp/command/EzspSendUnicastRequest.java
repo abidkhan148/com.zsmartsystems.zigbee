@@ -211,7 +211,11 @@ public class EzspSendUnicastRequest extends EzspFrameRequest {
         serializer.serializeEmberOutgoingMessageType(type);
         serializer.serializeUInt16(indexOrDestination);
         serializer.serializeEmberApsFrame(apsFrame);
-        serializer.serializeUInt8(messageTag);
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            serializer.serializeUInt16(messageTag);
+        } else {
+            serializer.serializeUInt8(messageTag);
+        }
         serializer.serializeUInt8(messageContents.length);
         serializer.serializeUInt8Array(messageContents);
         return serializer.getPayload();

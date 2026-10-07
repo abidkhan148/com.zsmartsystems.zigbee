@@ -46,8 +46,15 @@ public class EzspExportKeyResponse extends EzspFrameResponse {
         super(inputBuffer);
 
         // Deserialize the fields
-        slStatus = deserializer.deserializeUInt32();
-        key = deserializer.deserializeEmberKeyData();
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14: status, key, then the context echoed back.
+            slStatus = deserializer.deserializeUInt32();
+            key = deserializer.deserializeEmberKeyData();
+        } else {
+            // EZSP 13: the key first, then the status.
+            key = deserializer.deserializeEmberKeyData();
+            slStatus = deserializer.deserializeUInt32();
+        }
     }
 
     /**

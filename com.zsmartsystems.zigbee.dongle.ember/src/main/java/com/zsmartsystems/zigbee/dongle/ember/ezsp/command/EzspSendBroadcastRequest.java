@@ -25,6 +25,9 @@ import com.zsmartsystems.zigbee.dongle.ember.internal.serializer.EzspSerializer;
 public class EzspSendBroadcastRequest extends EzspFrameRequest {
     public static final int FRAME_ID = 0x36;
 
+    /** The null node id: no aliasing. */
+    public static final int NULL_NODE_ID = 0xFFFF;
+
     /**
      * The destination to which to send the broadcast. This must be one of the three ZigBee broadcast
      * addresses.
@@ -62,6 +65,15 @@ public class EzspSendBroadcastRequest extends EzspFrameRequest {
      * EZSP type is <i>uint8_t[]</i> - Java type is {@link int[]}
      */
     private int[] messageContents;
+
+    /**
+     * EZSP 14 and later only: the source to alias the broadcast as, or 0xFFFF (the null node id) to send as
+     * ourselves. The NCP is not told it before EZSP 14.
+     */
+    private int alias = NULL_NODE_ID;
+
+    /** EZSP 14 and later only: the NWK sequence number, used only with an alias. */
+    private int nwkSequence = 0;
 
     /**
      * Serialiser used to serialise to binary line data
@@ -182,16 +194,44 @@ public class EzspSendBroadcastRequest extends EzspFrameRequest {
         this.messageContents = messageContents;
     }
 
+    public int getAlias() {
+        return alias;
+    }
+
+    /** @param alias the node id to send the broadcast as (EZSP 14 and later), or {@link #NULL_NODE_ID} */
+    public void setAlias(int alias) {
+        this.alias = alias;
+    }
+
+    public int getNwkSequence() {
+        return nwkSequence;
+    }
+
+    /** @param nwkSequence the NWK sequence number when aliasing (EZSP 14 and later) */
+    public void setNwkSequence(int nwkSequence) {
+        this.nwkSequence = nwkSequence;
+    }
+
     @Override
     public int[] serialize() {
         // Serialize the header
         serializeHeader(serializer);
 
         // Serialize the fields
-        serializer.serializeUInt16(destination);
-        serializer.serializeEmberApsFrame(apsFrame);
-        serializer.serializeUInt8(radius);
-        serializer.serializeUInt8(messageTag);
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14: alias and NWK sequence lead (unused unless aliasing), the tag is 16 bits.
+            serializer.serializeUInt16(alias);
+            serializer.serializeUInt16(destination);
+            serializer.serializeUInt8(nwkSequence);
+            serializer.serializeEmberApsFrame(apsFrame);
+            serializer.serializeUInt8(radius);
+            serializer.serializeUInt16(messageTag);
+        } else {
+            serializer.serializeUInt16(destination);
+            serializer.serializeEmberApsFrame(apsFrame);
+            serializer.serializeUInt8(radius);
+            serializer.serializeUInt8(messageTag);
+        }
         serializer.serializeUInt8(messageContents.length);
         serializer.serializeUInt8Array(messageContents);
         return serializer.getPayload();

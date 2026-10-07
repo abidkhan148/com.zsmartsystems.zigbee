@@ -26,6 +26,12 @@ import com.zsmartsystems.zigbee.dongle.ember.internal.serializer.EzspSerializer;
 public class EzspSendMulticastRequest extends EzspFrameRequest {
     public static final int FRAME_ID = 0x38;
 
+    /** The broadcast address of every device whose receiver is on when idle. */
+    public static final int RX_ON_WHEN_IDLE_BROADCAST = 0xFFFD;
+
+    /** The null node id: no aliasing. */
+    public static final int NULL_NODE_ID = 0xFFFF;
+
     /**
      * The APS frame for the message. The multicast will be sent to the groupId in this frame.
      * <p>
@@ -63,6 +69,18 @@ public class EzspSendMulticastRequest extends EzspFrameRequest {
      * EZSP type is <i>uint8_t[]</i> - Java type is {@link int[]}
      */
     private int[] messageContents;
+
+    /**
+     * EZSP 14 and later only: the broadcast address the multicast is carried on. 0xFFFD reaches every device
+     * with its receiver on when idle, which is what group messages always were.
+     */
+    private int broadcastAddress = RX_ON_WHEN_IDLE_BROADCAST;
+
+    /** EZSP 14 and later only: the source to alias as, or 0xFFFF (the null node id) for none. */
+    private int alias = NULL_NODE_ID;
+
+    /** EZSP 14 and later only: the NWK sequence number, used only with an alias. */
+    private int nwkSequence = 0;
 
     /**
      * Serialiser used to serialise to binary line data
@@ -183,6 +201,33 @@ public class EzspSendMulticastRequest extends EzspFrameRequest {
         this.messageContents = messageContents;
     }
 
+    public int getBroadcastAddress() {
+        return broadcastAddress;
+    }
+
+    /** @param broadcastAddress the broadcast address the multicast rides on (EZSP 14 and later) */
+    public void setBroadcastAddress(int broadcastAddress) {
+        this.broadcastAddress = broadcastAddress;
+    }
+
+    public int getAlias() {
+        return alias;
+    }
+
+    /** @param alias the node id to send as (EZSP 14 and later), or {@link #NULL_NODE_ID} */
+    public void setAlias(int alias) {
+        this.alias = alias;
+    }
+
+    public int getNwkSequence() {
+        return nwkSequence;
+    }
+
+    /** @param nwkSequence the NWK sequence number when aliasing (EZSP 14 and later) */
+    public void setNwkSequence(int nwkSequence) {
+        this.nwkSequence = nwkSequence;
+    }
+
     @Override
     public int[] serialize() {
         // Serialize the header
@@ -191,8 +236,17 @@ public class EzspSendMulticastRequest extends EzspFrameRequest {
         // Serialize the fields
         serializer.serializeEmberApsFrame(apsFrame);
         serializer.serializeUInt8(hops);
-        serializer.serializeUInt8(nonmemberRadius);
-        serializer.serializeUInt8(messageTag);
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14: the non-member radius is gone; the broadcast address the multicast rides on, an alias and
+            // its NWK sequence take its place, and the tag is 16 bits.
+            serializer.serializeUInt16(broadcastAddress);
+            serializer.serializeUInt16(alias);
+            serializer.serializeUInt8(nwkSequence);
+            serializer.serializeUInt16(messageTag);
+        } else {
+            serializer.serializeUInt8(nonmemberRadius);
+            serializer.serializeUInt8(messageTag);
+        }
         serializer.serializeUInt8(messageContents.length);
         serializer.serializeUInt8Array(messageContents);
         return serializer.getPayload();

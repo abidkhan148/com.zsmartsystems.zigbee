@@ -62,12 +62,21 @@ public class EzspSecManExportLinkKeyByIndexResponse extends EzspFrameResponse {
         super(inputBuffer);
 
         // Deserialize the fields
-        slStatus = deserializer.deserializeUInt32();
         context = new EzspSecurityManagerContext();
-        context.deserialize(deserializer);
-        plaintextKey = deserializer.deserializeEmberKeyData();
         keyData = new EzspSecurityManagerApsKeyMetadata();
-        keyData.deserialize(deserializer);
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14: the status leads and the whole context comes back.
+            slStatus = deserializer.deserializeUInt32();
+            context.deserialize(deserializer);
+            plaintextKey = deserializer.deserializeEmberKeyData();
+            keyData.deserialize(deserializer);
+        } else {
+            // EZSP 13: the EUI64 of the partner, the key, its metadata, then the status.
+            context.setEui64(deserializer.deserializeEmberEui64());
+            plaintextKey = deserializer.deserializeEmberKeyData();
+            keyData.deserialize(deserializer);
+            slStatus = deserializer.deserializeUInt32();
+        }
     }
 
     /**

@@ -81,11 +81,20 @@ public class EzspMessageSentHandler extends EzspFrameResponse {
         super(inputBuffer);
 
         // Deserialize the fields
-        type = deserializer.deserializeEmberOutgoingMessageType();
-        indexOrDestination = deserializer.deserializeUInt16();
-        apsFrame = deserializer.deserializeEmberApsFrame();
-        messageTag = deserializer.deserializeUInt8();
-        status = deserializer.deserializeEmberStatus();
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14: the status leads and the tag is 16 bits.
+            status = deserializer.deserializeEmberStatus();
+            type = deserializer.deserializeEmberOutgoingMessageType();
+            indexOrDestination = deserializer.deserializeUInt16();
+            apsFrame = deserializer.deserializeEmberApsFrame();
+            messageTag = deserializer.deserializeUInt16();
+        } else {
+            type = deserializer.deserializeEmberOutgoingMessageType();
+            indexOrDestination = deserializer.deserializeUInt16();
+            apsFrame = deserializer.deserializeEmberApsFrame();
+            messageTag = deserializer.deserializeUInt8();
+            status = deserializer.deserializeEmberStatus();
+        }
         int messageLength = deserializer.deserializeUInt8();
         messageContents= deserializer.deserializeUInt8Array(messageLength);
     }

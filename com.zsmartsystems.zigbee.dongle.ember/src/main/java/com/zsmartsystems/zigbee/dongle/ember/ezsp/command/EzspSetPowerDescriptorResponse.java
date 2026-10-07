@@ -8,6 +8,7 @@
 package com.zsmartsystems.zigbee.dongle.ember.ezsp.command;
 
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.EzspFrameResponse;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberStatus;
 
 /**
  * Class to implement the Ember EZSP command <b>setPowerDescriptor</b>.
@@ -22,6 +23,8 @@ import com.zsmartsystems.zigbee.dongle.ember.ezsp.EzspFrameResponse;
  * @author Chris Jackson - Initial contribution of Java code generator
  */
 public class EzspSetPowerDescriptorResponse extends EzspFrameResponse {
+    private EmberStatus status;
+
     public static final int FRAME_ID = 0x16;
 
     /**
@@ -32,6 +35,21 @@ public class EzspSetPowerDescriptorResponse extends EzspFrameResponse {
         super(inputBuffer);
 
         // Deserialize the fields
+        // Empty before EZSP 14; from EZSP 14 the NCP answers with an sl_Status.
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            status = deserializer.deserializeEmberStatus();
+        } else {
+            status = EmberStatus.EMBER_SUCCESS;
+        }
+    }
+
+    /**
+     * The answer of the NCP, reported from EZSP 14 (EmberZNet 8.0); always success before that.
+     *
+     * @return the {@link EmberStatus}
+     */
+    public EmberStatus getStatus() {
+        return status;
     }
 
     @Override

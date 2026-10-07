@@ -56,7 +56,9 @@ import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberPublicKey283k1D
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberPublicKeyData;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberRouteTableEntry;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberSmacData;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.EzspFrame;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberStatus;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.SlStatus;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberTransientKeyData;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberZigbeeNetwork;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EzspConfigId;
@@ -156,8 +158,25 @@ public class EzspDeserializer {
         return new EmberKeyData(this);
     }
 
+    /**
+     * Reads a status the NCP reports as an EzspStatus. From EZSP 14 (EmberZNet 8.0) every EzspStatus on the wire
+     * became a 4-byte sl_Status, so the width and the code set both follow {@link EzspFrame#getEzspVersion()}.
+     */
     public EzspStatus deserializeEzspStatus() {
+        if (EzspFrame.getEzspVersion() >= EzspFrame.EZSP_FIRST_SL_STATUS_VERSION) {
+            return deserializeSlStatus().toEzspStatus();
+        }
+        return deserializeEzspStatusLegacy();
+    }
+
+    /** The one-byte EzspStatus of EZSP 13 and earlier, for the few frames that kept it (launchStandaloneBootloader). */
+    public EzspStatus deserializeEzspStatusLegacy() {
         return EzspStatus.getEzspStatus(deserializeUInt8());
+    }
+
+    /** Reads a 4-byte sl_Status (EZSP 14 and later). */
+    public SlStatus deserializeSlStatus() {
+        return SlStatus.getSlStatus(deserializeUInt32());
     }
 
     /**
@@ -169,7 +188,20 @@ public class EzspDeserializer {
         return buffer[position++] + (buffer[position++] << 8) + (buffer[position++] << 16) + (buffer[position++] << 24);
     }
 
+    /**
+     * Reads a status the NCP reports as an EmberStatus. From EZSP 14 (EmberZNet 8.0) every EmberStatus on the wire
+     * became a 4-byte sl_Status with its own code set, mapped back to the {@link EmberStatus} the rest of the
+     * driver reasons in; a code with no counterpart reads as {@link EmberStatus#UNKNOWN}, never as success.
+     */
     public EmberStatus deserializeEmberStatus() {
+        if (EzspFrame.getEzspVersion() >= EzspFrame.EZSP_FIRST_SL_STATUS_VERSION) {
+            return deserializeSlStatus().toEmberStatus();
+        }
+        return deserializeEmberStatusLegacy();
+    }
+
+    /** The one-byte EmberStatus of EZSP 13 and earlier, for the few frames that kept it. */
+    public EmberStatus deserializeEmberStatusLegacy() {
         return EmberStatus.getEmberStatus(deserializeUInt8());
     }
 

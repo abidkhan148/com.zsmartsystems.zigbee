@@ -7,6 +7,7 @@
  */
 package com.zsmartsystems.zigbee.dongle.ember.ezsp.command;
 
+import com.zsmartsystems.zigbee.IeeeAddress;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.EzspFrameResponse;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberApsFrame;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberIncomingMessageType;
@@ -85,6 +86,12 @@ public class EzspIncomingMessageHandler extends EzspFrameResponse {
      */
     private int[] messageContents;
 
+    /** The EUI64 of the sender, carried from EZSP 14 (sl_zigbee_rx_packet_info_t); null before that. */
+    private IeeeAddress senderEui64;
+
+    /** The MAC timestamp of the last hop, carried from EZSP 14; 0 before that. */
+    private int lastHopTimestamp;
+
     /**
      * Response and Handler constructor
      */
@@ -95,11 +102,23 @@ public class EzspIncomingMessageHandler extends EzspFrameResponse {
         // Deserialize the fields
         type = deserializer.deserializeEmberIncomingMessageType();
         apsFrame = deserializer.deserializeEmberApsFrame();
-        lastHopLqi = deserializer.deserializeUInt8();
-        lastHopRssi = deserializer.deserializeInt8S();
-        sender = deserializer.deserializeUInt16();
-        bindingIndex = deserializer.deserializeUInt8();
-        addressIndex = deserializer.deserializeUInt8();
+        if (ezspVersion >= EZSP_FIRST_SL_STATUS_VERSION) {
+            // EZSP 14 folds the sender and the last hop into sl_zigbee_rx_packet_info_t: sender_short_id,
+            // sender_long_id, binding_index, address_index, last_hop_lqi, last_hop_rssi, last_hop_timestamp.
+            sender = deserializer.deserializeUInt16();
+            senderEui64 = deserializer.deserializeEmberEui64();
+            bindingIndex = deserializer.deserializeUInt8();
+            addressIndex = deserializer.deserializeUInt8();
+            lastHopLqi = deserializer.deserializeUInt8();
+            lastHopRssi = deserializer.deserializeInt8S();
+            lastHopTimestamp = deserializer.deserializeUInt32();
+        } else {
+            lastHopLqi = deserializer.deserializeUInt8();
+            lastHopRssi = deserializer.deserializeInt8S();
+            sender = deserializer.deserializeUInt16();
+            bindingIndex = deserializer.deserializeUInt8();
+            addressIndex = deserializer.deserializeUInt8();
+        }
         int messageLength = deserializer.deserializeUInt8();
         messageContents= deserializer.deserializeUInt8Array(messageLength);
     }
@@ -270,6 +289,24 @@ public class EzspIncomingMessageHandler extends EzspFrameResponse {
      */
     public void setMessageContents(int[] messageContents) {
         this.messageContents = messageContents;
+    }
+
+    /**
+     * The EUI64 of the sender, which the NCP reports from EZSP 14 (EmberZNet 8.0).
+     *
+     * @return the {@link IeeeAddress} of the sender, or null before EZSP 14
+     */
+    public IeeeAddress getSenderEui64() {
+        return senderEui64;
+    }
+
+    /**
+     * The MAC timestamp of the last hop, reported from EZSP 14.
+     *
+     * @return the timestamp, or 0 before EZSP 14
+     */
+    public int getLastHopTimestamp() {
+        return lastHopTimestamp;
     }
 
     @Override

@@ -131,8 +131,12 @@ public class ZigBeeDongleEzspTest {
         assertEquals(12, EzspFrame.getEzspVersion());
         assertTrue(EzspFrame.setEzspVersion(13));
         assertEquals(13, EzspFrame.getEzspVersion());
-        assertFalse(EzspFrame.setEzspVersion(14));
-        assertEquals(13, EzspFrame.getEzspVersion());
+        assertTrue(EzspFrame.setEzspVersion(14));
+        assertEquals(14, EzspFrame.getEzspVersion());
+        assertTrue(EzspFrame.setEzspVersion(19));
+        assertEquals(19, EzspFrame.getEzspVersion());
+        assertFalse(EzspFrame.setEzspVersion(20));
+        assertEquals(19, EzspFrame.getEzspVersion());
         EzspFrame.setEzspVersion(4);
     }
 
