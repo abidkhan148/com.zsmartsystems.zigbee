@@ -30,6 +30,18 @@ import com.zsmartsystems.zigbee.dongle.ember.ezsp.EzspFrameResponse;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspAddEndpointRequest;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspExportKeyRequest;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspExportKeyResponse;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetTokenCountRequest;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetTokenCountResponse;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetTokenDataRequest;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetTokenDataResponse;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetTokenInfoRequest;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspGetTokenInfoResponse;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspImportKeyRequest;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspImportKeyResponse;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspResetNodeRequest;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspResetNodeResponse;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspSetTokenDataRequest;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspSetTokenDataResponse;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspSecManImportTransientKeyRequest;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspSecManImportTransientKeyResponse;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.command.EzspSecManGetNetworkKeyInfoRequest;
@@ -163,6 +175,7 @@ import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberNetworkStatus;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberRouteTableEntry;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberSourceRouteTableEntry;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberStatus;
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberTokenInfo;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EmberTransientKeyData;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EzspConfigId;
 import com.zsmartsystems.zigbee.dongle.ember.ezsp.structure.EzspDecisionId;
@@ -517,8 +530,21 @@ public class EmberNcp {
      * @return the {@link EmberKeyData} or null on error
      */
     public EmberKeyData secManExportKey(EzspSecurityManagerKeyType keyType) {
-        EzspSecurityManagerContext context = new EzspSecurityManagerContext();
-        context.setKeyType(keyType);
+        return secManExportKey(keyType, 0, 0);
+    }
+
+    /**
+     * Exports a key using the EZSP v13+ SecurityManager API, naming the index of a keyed table (the link key
+     * table, the two network keys) and the context flags (SECMAN_FLAG_KEY_INDEX_IS_VALID when the index
+     * matters).
+     *
+     * @param keyType the {@link EzspSecurityManagerKeyType} to export
+     * @param keyIndex the index within the table of that type
+     * @param flags the context flags
+     * @return the {@link EmberKeyData} or null on error
+     */
+    public EmberKeyData secManExportKey(EzspSecurityManagerKeyType keyType, int keyIndex, int flags) {
+        EzspSecurityManagerContext context = secManContext(keyType, keyIndex, flags);
         EzspExportKeyRequest request = new EzspExportKeyRequest();
         request.setContext(context);
         EzspTransaction transaction = protocolHandler
@@ -1656,5 +1682,160 @@ public class EmberNcp {
         }
         logger.debug(response.toString());
         return response;
+    }
+
+    /** The Security Manager context flag that says the key index is to be used. */
+    public static final int SECMAN_FLAG_KEY_INDEX_IS_VALID = 0x01;
+
+    private static final IeeeAddress NO_EUI64 = new IeeeAddress("0000000000000000");
+
+    private EzspSecurityManagerContext secManContext(EzspSecurityManagerKeyType keyType, int keyIndex, int flags) {
+        EzspSecurityManagerContext context = new EzspSecurityManagerContext();
+        context.setKeyType(keyType);
+        context.setKeyIndex(keyIndex);
+        context.setFlags(flags);
+        context.setEui64(NO_EUI64);
+        return context;
+    }
+
+    /**
+     * Imports a plaintext key using the EZSP v13+ SecurityManager API, under the type and index the context
+     * names. The counterpart of {@link #secManExportKey(EzspSecurityManagerKeyType, int, int)}.
+     *
+     * @param keyType the {@link EzspSecurityManagerKeyType} to import as
+     * @param keyIndex the index within the table of that type
+     * @param flags the context flags
+     * @param key the {@link EmberKeyData}
+     * @return the sl_Status: 0 is success, -1 when the NCP did not answer
+     */
+    public int secManImportKey(EzspSecurityManagerKeyType keyType, int keyIndex, int flags, EmberKeyData key) {
+        EzspImportKeyRequest request = new EzspImportKeyRequest();
+        request.setContext(secManContext(keyType, keyIndex, flags));
+        request.setKey(key);
+        EzspTransaction transaction = protocolHandler
+                .sendEzspTransaction(new EzspSingleResponseTransaction(request, EzspImportKeyResponse.class));
+        EzspImportKeyResponse response = (EzspImportKeyResponse) transaction.getResponse();
+        if (response == null) {
+            logger.debug("No response from importKey command");
+            return -1;
+        }
+        logger.debug(response.toString());
+        return response.getSlStatus();
+    }
+
+    /**
+     * Whether the NCP keeps its keys in PSA key storage (EZSP_VALUE_KEY_STORAGE_VERSION is 1) rather than
+     * inside its tokens. When it does, the key bytes inside the key tokens read as blank and a token backup
+     * must export the keys separately.
+     *
+     * @return true when the keys live in PSA storage; false when they are in the tokens or the NCP cannot say
+     */
+    public boolean keysInPsaStorage() {
+        int[] value = getValue(EzspValueId.EZSP_VALUE_KEY_STORAGE_VERSION);
+        return value != null && value.length >= 1 && value[0] == 1;
+    }
+
+    /**
+     * The number of tokens in the NCP's token table (EZSP 9 and later).
+     *
+     * @return the count, or -1 when the NCP did not answer
+     */
+    public int getTokenCount() {
+        EzspGetTokenCountRequest request = new EzspGetTokenCountRequest();
+        EzspTransaction transaction = protocolHandler
+                .sendEzspTransaction(new EzspSingleResponseTransaction(request, EzspGetTokenCountResponse.class));
+        EzspGetTokenCountResponse response = (EzspGetTokenCountResponse) transaction.getResponse();
+        if (response == null) {
+            return -1;
+        }
+        logger.debug(response.toString());
+        return response.getCount();
+    }
+
+    /**
+     * The description of one entry of the NCP's token table (EZSP 9 and later).
+     *
+     * @param index the index, 0 to {@link #getTokenCount()} - 1
+     * @return the {@link EmberTokenInfo}, or null on error
+     */
+    public EmberTokenInfo getTokenInfo(int index) {
+        EzspGetTokenInfoRequest request = new EzspGetTokenInfoRequest();
+        request.setIndex(index);
+        EzspTransaction transaction = protocolHandler
+                .sendEzspTransaction(new EzspSingleResponseTransaction(request, EzspGetTokenInfoResponse.class));
+        EzspGetTokenInfoResponse response = (EzspGetTokenInfoResponse) transaction.getResponse();
+        if (response == null) {
+            return null;
+        }
+        logger.debug(response.toString());
+        lastStatus = response.getStatus();
+        return response.getTokenInfo();
+    }
+
+    /**
+     * The bytes of one token, or of one element of an indexed token (EZSP 9 and later).
+     *
+     * @param nvm3Key the token's NVM3 key, as {@link #getTokenInfo(int)} reported it
+     * @param index the element of an indexed token; 0 otherwise
+     * @return the bytes, or null on error
+     */
+    public int[] getTokenData(int nvm3Key, int index) {
+        EzspGetTokenDataRequest request = new EzspGetTokenDataRequest();
+        request.setToken(nvm3Key);
+        request.setIndex(index);
+        EzspTransaction transaction = protocolHandler
+                .sendEzspTransaction(new EzspSingleResponseTransaction(request, EzspGetTokenDataResponse.class));
+        EzspGetTokenDataResponse response = (EzspGetTokenDataResponse) transaction.getResponse();
+        if (response == null) {
+            return null;
+        }
+        logger.debug(response.toString());
+        lastStatus = response.getStatus();
+        return response.getTokenData();
+    }
+
+    /**
+     * Writes the bytes of one token, or of one element of an indexed token (EZSP 9 and later). The NCP uses
+     * the new value from its next reset ({@link #resetNode()}).
+     *
+     * @param nvm3Key the token's NVM3 key
+     * @param index the element of an indexed token; 0 otherwise
+     * @param data the bytes, the token's full size
+     * @return the {@link EmberStatus}
+     */
+    public EmberStatus setTokenData(int nvm3Key, int index, int[] data) {
+        if (data == null || data.length > MAX_TOKEN_DATA) {
+            return EmberStatus.EMBER_BAD_ARGUMENT;
+        }
+        EzspSetTokenDataRequest request = new EzspSetTokenDataRequest();
+        request.setToken(nvm3Key);
+        request.setIndex(index);
+        request.setTokenData(data);
+        EzspTransaction transaction = protocolHandler
+                .sendEzspTransaction(new EzspSingleResponseTransaction(request, EzspSetTokenDataResponse.class));
+        EzspSetTokenDataResponse response = (EzspSetTokenDataResponse) transaction.getResponse();
+        if (response == null) {
+            return EmberStatus.UNKNOWN;
+        }
+        logger.debug(response.toString());
+        lastStatus = response.getStatus();
+        return response.getStatus();
+    }
+
+    /** The most token bytes one setTokenData frame carries within the serialiser's buffer. */
+    public static final int MAX_TOKEN_DATA = 180;
+
+    /**
+     * Resets the NCP (EZSP 9 and later), which is how written tokens take effect. The serial link drops; the
+     * caller reconnects.
+     *
+     * @return true when the NCP acknowledged before it reset; false when no answer came, which the reset
+     *         itself may explain
+     */
+    public boolean resetNode() {
+        EzspResetNodeRequest request = new EzspResetNodeRequest();
+        EzspTransaction transaction = protocolHandler
+                .sendEzspTransaction(new EzspSingleResponseTransaction(request, EzspResetNodeResponse.class));
+        return transaction.getResponse() != null;
     }
 }

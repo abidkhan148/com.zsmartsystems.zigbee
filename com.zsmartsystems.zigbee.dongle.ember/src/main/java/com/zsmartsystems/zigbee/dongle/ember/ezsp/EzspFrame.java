@@ -127,6 +127,10 @@ public abstract class EzspFrame {
     protected static final int FRAME_ID_ENERGY_SCAN_RESULT_HANDLER = 0x48;
     protected static final int FRAME_ID_ERASE_KEY_TABLE_ENTRY = 0x76;
     protected static final int FRAME_ID_EXPORT_KEY = 0x0114;
+    protected static final int FRAME_ID_GET_TOKEN_COUNT = 0x0100;
+    protected static final int FRAME_ID_GET_TOKEN_INFO = 0x0101;
+    protected static final int FRAME_ID_GET_TOKEN_DATA = 0x0102;
+    protected static final int FRAME_ID_SET_TOKEN_DATA = 0x0103;
     protected static final int FRAME_ID_FIND_AND_REJOIN_NETWORK = 0x21;
     protected static final int FRAME_ID_FIND_KEY_TABLE_ENTRY = 0x75;
     protected static final int FRAME_ID_FORM_NETWORK = 0x1E;
@@ -311,6 +315,10 @@ public abstract class EzspFrame {
         ezspHandlerMap.put(FRAME_ID_ENERGY_SCAN_RESULT_HANDLER, EzspEnergyScanResultHandler.class);
         ezspHandlerMap.put(FRAME_ID_ERASE_KEY_TABLE_ENTRY, EzspEraseKeyTableEntryResponse.class);
         ezspHandlerMap.put(FRAME_ID_EXPORT_KEY, EzspExportKeyResponse.class);
+        ezspHandlerMap.put(FRAME_ID_GET_TOKEN_COUNT, EzspGetTokenCountResponse.class);
+        ezspHandlerMap.put(FRAME_ID_GET_TOKEN_INFO, EzspGetTokenInfoResponse.class);
+        ezspHandlerMap.put(FRAME_ID_GET_TOKEN_DATA, EzspGetTokenDataResponse.class);
+        ezspHandlerMap.put(FRAME_ID_SET_TOKEN_DATA, EzspSetTokenDataResponse.class);
         ezspHandlerMap.put(FRAME_ID_FIND_AND_REJOIN_NETWORK, EzspFindAndRejoinNetworkResponse.class);
         ezspHandlerMap.put(FRAME_ID_FIND_KEY_TABLE_ENTRY, EzspFindKeyTableEntryResponse.class);
         ezspHandlerMap.put(FRAME_ID_FORM_NETWORK, EzspFormNetworkResponse.class);
