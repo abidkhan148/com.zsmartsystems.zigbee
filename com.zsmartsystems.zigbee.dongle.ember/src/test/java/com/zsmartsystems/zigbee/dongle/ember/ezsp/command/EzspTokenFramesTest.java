@@ -100,6 +100,21 @@ public class EzspTokenFramesTest extends EzspFrameTest {
                 getPacketData("02 80 01 01 01 00 63 E5 01 00 01 00 04 01"));
         assertEquals(EmberStatus.EMBER_SUCCESS, legacy.getStatus());
         assertEquals(0x0001E563, legacy.getTokenInfo().getNvm3Key());
+
+        // EZSP 19 (EmberZNet 9.1): the size is four bytes. The bench's 9.1.1 stick answers the key table
+        // entry as 25 bytes, 12 of them, and the trust centre token as 26 bytes.
+        EzspFrame.setEzspVersion(19);
+        EzspGetTokenInfoResponse wide = new EzspGetTokenInfoResponse(
+                getPacketData("02 80 01 01 01 00 00 00 00 00 06 01 00 00 01 19 00 00 00 0C"));
+        assertEquals(0x00010600, wide.getTokenInfo().getNvm3Key());
+        assertFalse(wide.getTokenInfo().isCounter());
+        assertTrue(wide.getTokenInfo().isIndexed());
+        assertEquals(25, wide.getTokenInfo().getSize());
+        assertEquals(12, wide.getTokenInfo().getArraySize());
+        EzspGetTokenInfoResponse tc = new EzspGetTokenInfoResponse(
+                getPacketData("02 80 01 01 01 00 00 00 00 24 E1 01 00 00 00 1A 00 00 00 01"));
+        assertEquals(26, tc.getTokenInfo().getSize());
+        assertEquals(1, tc.getTokenInfo().getArraySize());
     }
 
     @Test

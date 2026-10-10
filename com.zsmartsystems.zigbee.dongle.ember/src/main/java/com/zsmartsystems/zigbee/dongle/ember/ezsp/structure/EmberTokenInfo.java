@@ -7,13 +7,15 @@
  */
 package com.zsmartsystems.zigbee.dongle.ember.ezsp.structure;
 
+import com.zsmartsystems.zigbee.dongle.ember.ezsp.EzspFrame;
 import com.zsmartsystems.zigbee.dongle.ember.internal.serializer.EzspDeserializer;
 
 /**
  * Class to implement the Ember Structure <b>EmberTokenInfo</b>: one entry of the NCP's token table, as
  * answered by <b>getTokenInfo</b> (EZSP 9 and later).
  * <p>
- * The size is one byte up to EZSP 19; Simplicity SDK 2025.12 (EmberZNet 9.2, EZSP 20) widens it to four.
+ * The size is one byte up to EZSP 18 and four bytes from EZSP 19 (EmberZNet 9.1, Simplicity SDK 2025.12,
+ * sl_zigbee_token_info_t), as bellows' SlZigbeeTokenInfo has it; the bench's 9.1.1 stick answers so.
  *
  * @author Chris Jackson - Initial contribution of Java code generator
  */
@@ -102,7 +104,11 @@ public class EmberTokenInfo {
         nvm3Key = deserializer.deserializeUInt32();
         counter = deserializer.deserializeBool();
         indexed = deserializer.deserializeBool();
-        size = deserializer.deserializeUInt8();
+        if (EzspFrame.getEzspVersion() >= EzspFrame.EZSP_FIRST_WIDE_TOKEN_SIZE_VERSION) {
+            size = deserializer.deserializeUInt32();
+        } else {
+            size = deserializer.deserializeUInt8();
+        }
         arraySize = deserializer.deserializeUInt8();
     }
 

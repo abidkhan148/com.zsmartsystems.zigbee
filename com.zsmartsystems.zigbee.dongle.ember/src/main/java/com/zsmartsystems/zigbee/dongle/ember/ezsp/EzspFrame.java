@@ -70,6 +70,12 @@ public abstract class EzspFrame {
     public static final int EZSP_FIRST_SL_STATUS_VERSION = 14;
 
     /**
+     * The first EZSP version (EmberZNet 9.1, Simplicity SDK 2025.12) whose getTokenInfo answer carries the
+     * token size as four bytes (sl_zigbee_token_info_t) rather than one (EmberTokenInfo).
+     */
+    public static final int EZSP_FIRST_WIDE_TOKEN_SIZE_VERSION = 19;
+
+    /**
      * The network ID bit shift
      */
     protected static final int EZSP_NETWORK_ID_SHIFT = 5;
