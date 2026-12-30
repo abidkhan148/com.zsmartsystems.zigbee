@@ -1213,6 +1213,32 @@ public class ZigBeeNetworkManagerTest
         assertEquals(ZigBeeNetworkState.INITIALISING, manager.getNetworkState());
     }
 
+    /**
+     * A transport that comes up in startup() but is lost before it reports ONLINE must still take the network OFFLINE.
+     */
+    @Test
+    public void transportLostBeforeItReportsOnline() {
+        ZigBeeTransportTransmit transport = Mockito.mock(ZigBeeTransportTransmit.class);
+        Mockito.when(transport.startup(false)).thenReturn(ZigBeeStatus.SUCCESS);
+        Mockito.when(transport.getNwkAddress()).thenReturn(0);
+        Mockito.when(transport.getIeeeAddress()).thenReturn(new IeeeAddress("1234567890ABCDEF"));
+        ZigBeeNetworkManager manager = new ZigBeeNetworkManager(transport);
+        manager.setNetworkDataStore(Mockito.mock(ZigBeeNetworkDataStore.class));
+
+        Mockito.when(transport.initialize()).thenAnswer(invocation -> {
+            manager.setTransportState(ZigBeeTransportState.INITIALISING);
+            return ZigBeeStatus.SUCCESS;
+        });
+
+        assertEquals(ZigBeeStatus.SUCCESS, manager.initialize());
+        assertEquals(ZigBeeStatus.SUCCESS, manager.startup(false));
+        assertEquals(ZigBeeNetworkState.ONLINE, manager.getNetworkState());
+
+        manager.setTransportState(ZigBeeTransportState.OFFLINE);
+        assertEquals(ZigBeeNetworkState.OFFLINE, manager.getNetworkState());
+        manager.shutdown();
+    }
+
     @Test
     public void getTransportVersionString() throws Exception {
         TestUtilities.outputTestHeader();

@@ -205,7 +205,7 @@ public class ZigBeeDongleEzsp implements ZigBeeTransportTransmit, ZigBeeTranspor
     /**
      * Boolean that is true when the network is UP
      */
-    private boolean networkStateUp = false;
+    private volatile boolean networkStateUp = false;
 
     /**
      * Boolean to hold initialisation state. Set to true after {@link #startup()} completes.
@@ -575,7 +575,8 @@ public class ZigBeeDongleEzsp implements ZigBeeTransportTransmit, ZigBeeTranspor
             ncp.sendManyToOneRouteRequest(concentratorType, radius);
         }
 
-        return joinedNetwork ? ZigBeeStatus.SUCCESS : ZigBeeStatus.BAD_RESPONSE;
+        // The link may have been lost again since we joined, in which case the network is not up
+        return networkStateUp ? ZigBeeStatus.SUCCESS : ZigBeeStatus.BAD_RESPONSE;
     }
 
     /**
@@ -1102,7 +1103,13 @@ public class ZigBeeDongleEzsp implements ZigBeeTransportTransmit, ZigBeeTranspor
 
                     // Ensure we synchronise the network parameters
                     // This allows the system to read back the actual network parameters
-                    networkParameters = ncp.getNetworkParameters().getParameters();
+                    EzspGetNetworkParametersResponse response = ncp.getNetworkParameters();
+                    if (response == null) {
+                        logger.debug("Ember: No response to network parameters request. Setting link state down.");
+                        handleLinkStateChange(false);
+                        return;
+                    }
+                    networkParameters = response.getParameters();
 
                     int addr = ncp.getNwkAddress();
                     if (addr != 0xFFFE) {

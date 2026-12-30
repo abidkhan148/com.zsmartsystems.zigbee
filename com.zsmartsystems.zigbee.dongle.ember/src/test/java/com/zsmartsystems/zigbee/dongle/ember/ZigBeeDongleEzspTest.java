@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -326,6 +327,32 @@ public class ZigBeeDongleEzspTest {
         Mockito.when(response.getStatus()).thenReturn(EmberStatus.EMBER_NETWORK_DOWN);
         dongle.handlePacket(response);
         Mockito.verify(transport, Mockito.timeout(TIMEOUT)).setTransportState(ZigBeeTransportState.OFFLINE);
+    }
+
+    /**
+     * The NCP can be lost just as the link comes up, and then does not answer the request for the network parameters.
+     * That must take the link down again, without an exception in the link state thread.
+     */
+    @Test
+    public void linkUpWithoutNetworkParametersGoesOffline() throws Exception {
+        ZigBeeTransportReceive transport = Mockito.mock(ZigBeeTransportReceive.class);
+        final EmberNcp ncp = Mockito.mock(EmberNcp.class);
+        Mockito.when(ncp.getNetworkParameters()).thenReturn(null);
+        ZigBeeDongleEzsp dongle = new ZigBeeDongleEzsp(null) {
+            @Override
+            public EmberNcp getEmberNcp() {
+                return ncp;
+            }
+        };
+        dongle.setZigBeeTransportReceive(transport);
+        Field initialised = ZigBeeDongleEzsp.class.getDeclaredField("initialised");
+        initialised.setAccessible(true);
+        initialised.set(dongle, true);
+
+        dongle.handleLinkStateChange(true);
+
+        Mockito.verify(transport, Mockito.timeout(TIMEOUT)).setTransportState(ZigBeeTransportState.OFFLINE);
+        Mockito.verify(transport, Mockito.never()).setTransportState(ZigBeeTransportState.ONLINE);
     }
 
     @Test
